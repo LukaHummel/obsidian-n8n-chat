@@ -5,9 +5,19 @@ import { CHAT_VIEW_TYPE, N8nAgentChatView } from './chat-view';
 import { ConversationStore, normalizeConversation } from './conversation-store';
 import { ObsidianContextProvider } from './context';
 import { N8nClient } from './n8n-client';
-import { DEFAULT_SETTINGS, mergeSettings } from './settings';
+import {
+	DEFAULT_SETTINGS,
+	getLegacyPassword,
+	LEGACY_PASSWORD_SECRET_ID,
+	mergeSettings,
+} from './settings';
 import { N8nAgentChatSettingTab } from './settings-tab';
-import type { ConversationState, N8nAgentChatSettings, PersistedPluginData } from './types';
+import type {
+	ConversationState,
+	N8nAgentChatSettings,
+	N8nConnectionSettings,
+	PersistedPluginData,
+} from './types';
 
 export default class N8nAgentChatPlugin extends Plugin {
 	settings: N8nAgentChatSettings = { ...DEFAULT_SETTINGS };
@@ -24,7 +34,7 @@ export default class N8nAgentChatPlugin extends Plugin {
 		this.controller = new ChatController(
 			store,
 			new N8nClient(),
-			() => this.settings,
+			() => this.getConnectionSettings(),
 			() => this.contextProvider.getMetadata(),
 			() => this.scheduleSave(),
 		);
@@ -71,12 +81,17 @@ export default class N8nAgentChatPlugin extends Plugin {
 	}
 
 	async activateChatView(): Promise<void> {
-		let leaf = this.app.workspace.getLeavesOfType(CHAT_VIEW_TYPE)[0];
-		if (!leaf) {
-			leaf = this.app.workspace.getRightLeaf(false) ?? this.app.workspace.getLeaf(true);
-			await leaf.setViewState({ type: CHAT_VIEW_TYPE, active: true });
+		try {
+			let leaf = this.app.workspace.getLeavesOfType(CHAT_VIEW_TYPE)[0];
+			if (!leaf) {
+				leaf = this.app.workspace.getRightLeaf(false) ?? this.app.workspace.getLeaf(true);
+				await leaf.setViewState({ type: CHAT_VIEW_TYPE, active: true });
+			}
+			await this.app.workspace.revealLeaf(leaf);
+		} catch (error) {
+			console.error('Failed to open n8n Agent Chat', error);
+			new Notice('Could not open n8n Agent Chat. Check the developer console for details.');
 		}
-		this.app.workspace.setActiveLeaf(leaf, { focus: true });
 	}
 
 	scheduleSave(): void {
@@ -97,11 +112,30 @@ export default class N8nAgentChatPlugin extends Plugin {
 		await this.saveData(data);
 	}
 
+	getConnectionSettings(): N8nConnectionSettings {
+		return {
+			webhookUrl: this.settings.webhookUrl,
+			username: this.settings.username,
+			password: this.settings.passwordSecretId
+				? (this.app.secretStorage.getSecret(this.settings.passwordSecretId) ?? '')
+				: '',
+			enableStreaming: this.settings.enableStreaming,
+		};
+	}
+
 	private async loadPluginData(): Promise<void> {
 		const raw: unknown = await this.loadData();
 		const data = raw && typeof raw === 'object' ? (raw as Partial<PersistedPluginData>) : {};
 		this.settings = mergeSettings(data.settings);
 		this.conversation = normalizeConversation(data.conversation);
+
+		const legacyPassword = getLegacyPassword(data.settings);
+		if (legacyPassword && !this.settings.passwordSecretId) {
+			this.app.secretStorage.setSecret(LEGACY_PASSWORD_SECRET_ID, legacyPassword);
+			this.settings.passwordSecretId = LEGACY_PASSWORD_SECRET_ID;
+			await this.saveData({ settings: this.settings, conversation: this.conversation });
+			new Notice('Basic Auth password moved to Obsidian Secret Storage.');
+		}
 	}
 
 	private refreshViewContext(): void {

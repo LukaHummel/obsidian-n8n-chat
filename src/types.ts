@@ -18,6 +18,13 @@ export interface ConversationState {
 export interface N8nAgentChatSettings {
 	webhookUrl: string;
 	username: string;
+	passwordSecretId: string;
+	enableStreaming: boolean;
+}
+
+export interface N8nConnectionSettings {
+	webhookUrl: string;
+	username: string;
 	password: string;
 	enableStreaming: boolean;
 }

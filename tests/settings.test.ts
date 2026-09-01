@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { encodeBasicAuth } from '../src/auth';
-import { isLocalOrPrivateHostname, mergeSettings, validateSettings } from '../src/settings';
+import {
+	getLegacyPassword,
+	isLocalOrPrivateHostname,
+	mergeSettings,
+	validateSettings,
+} from '../src/settings';
 
 describe('settings', () => {
 	it('accepts trusted HTTPS configuration', () => {
@@ -46,9 +51,15 @@ describe('settings', () => {
 		expect(mergeSettings({ webhookUrl: 'https://example.com/chat' })).toEqual({
 			webhookUrl: 'https://example.com/chat',
 			username: '',
-			password: '',
+			passwordSecretId: '',
 			enableStreaming: true,
 		});
+	});
+
+	it('extracts a legacy password without retaining it in merged settings', () => {
+		const legacy = { webhookUrl: 'https://example.com/chat', password: 'old-secret' };
+		expect(getLegacyPassword(legacy)).toBe('old-secret');
+		expect(mergeSettings(legacy)).not.toHaveProperty('password');
 	});
 
 	it('encodes UTF-8 Basic Auth credentials', () => {

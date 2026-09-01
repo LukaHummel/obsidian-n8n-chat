@@ -1,11 +1,13 @@
-import type { N8nAgentChatSettings } from './types';
+import type { N8nAgentChatSettings, N8nConnectionSettings } from './types';
 
 export const DEFAULT_SETTINGS: N8nAgentChatSettings = {
 	webhookUrl: '',
 	username: '',
-	password: '',
+	passwordSecretId: '',
 	enableStreaming: true,
 };
+
+export const LEGACY_PASSWORD_SECRET_ID = 'n8n-agent-chat-basic-auth-password';
 
 function isPrivateIpv4(hostname: string): boolean {
 	const rawParts = hostname.split('.');
@@ -36,7 +38,7 @@ export function isLocalOrPrivateHostname(hostname: string): boolean {
 	);
 }
 
-export function validateSettings(settings: N8nAgentChatSettings): string | null {
+export function validateSettings(settings: N8nConnectionSettings): string | null {
 	if (!settings.webhookUrl.trim()) {
 		return 'Configure the n8n Chat Trigger webhook URL in plugin settings.';
 	}
@@ -75,8 +77,15 @@ export function mergeSettings(value: unknown): N8nAgentChatSettings {
 	return {
 		webhookUrl: typeof candidate.webhookUrl === 'string' ? candidate.webhookUrl : '',
 		username: typeof candidate.username === 'string' ? candidate.username : '',
-		password: typeof candidate.password === 'string' ? candidate.password : '',
+		passwordSecretId:
+			typeof candidate.passwordSecretId === 'string' ? candidate.passwordSecretId : '',
 		enableStreaming:
 			typeof candidate.enableStreaming === 'boolean' ? candidate.enableStreaming : true,
 	};
+}
+
+export function getLegacyPassword(value: unknown): string {
+	if (!value || typeof value !== 'object') return '';
+	const password = (value as { password?: unknown }).password;
+	return typeof password === 'string' ? password : '';
 }

@@ -6,13 +6,13 @@ import {
 	type ParsedStreamEvent,
 } from './stream-parser';
 import type {
-	N8nAgentChatSettings,
+	N8nConnectionSettings,
 	ObsidianMessageMetadata,
 	StreamFrame,
 } from './types';
 
 export interface SendChatRequest {
-	settings: N8nAgentChatSettings;
+	settings: N8nConnectionSettings;
 	sessionId: string;
 	message: string;
 	metadata: ObsidianMessageMetadata;

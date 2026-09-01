@@ -237,6 +237,41 @@
 	line-height: 1.5;
 }
 
+.n8n-agent-chat-settings-intro {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 8px;
+}
+
+.n8n-agent-chat-settings-intro p {
+	margin: 0;
+}
+
+.n8n-agent-chat-settings-status {
+	flex: 0 0 auto;
+	padding: 3px 8px;
+	border-radius: 999px;
+	background: var(--background-secondary);
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	transition: color 120ms ease, background-color 120ms ease;
+}
+
+.n8n-agent-chat-settings-status.is-saving {
+	color: var(--text-accent);
+}
+
+.n8n-agent-chat-settings-status.is-saved {
+	color: var(--text-success);
+}
+
+.n8n-agent-chat-settings-status.is-error {
+	background: var(--background-modifier-error);
+	color: var(--text-on-accent);
+}
+
 @keyframes n8n-agent-chat-pulse {
 	0%, 100% { opacity: 0.35; transform: scale(0.85); }
 	50% { opacity: 1; transform: scale(1); }

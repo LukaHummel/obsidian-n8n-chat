@@ -1,9 +1,12 @@
-import { Notice, PluginSettingTab, Setting } from 'obsidian';
+import { Notice, PluginSettingTab, SecretComponent, Setting } from 'obsidian';
 
 import type N8nAgentChatPlugin from './main';
 import { validateSettings } from './settings';
 
 export class N8nAgentChatSettingTab extends PluginSettingTab {
+	private saveTimer: number | null = null;
+	private saveStatusEl: HTMLElement | null = null;
+
 	constructor(private readonly plugin: N8nAgentChatPlugin) {
 		super(plugin.app, plugin);
 	}
@@ -12,9 +15,15 @@ export class N8nAgentChatSettingTab extends PluginSettingTab {
 		const { containerEl } = this;
 		containerEl.empty();
 		new Setting(containerEl).setName('Connection').setHeading();
-		containerEl.createEl('p', {
+		const intro = containerEl.createDiv({ cls: 'n8n-agent-chat-settings-intro' });
+		intro.createEl('p', {
 			cls: 'setting-item-description',
 			text: 'Connect this vault to an Embedded Chat Trigger in your self-hosted n8n instance.',
+		});
+		this.saveStatusEl = intro.createDiv({
+			cls: 'n8n-agent-chat-settings-status is-saved',
+			text: 'Settings saved',
+			attr: { role: 'status', 'aria-live': 'polite' },
 		});
 
 		new Setting(containerEl)
@@ -24,9 +33,9 @@ export class N8nAgentChatSettingTab extends PluginSettingTab {
 				text
 					.setPlaceholder('https://n8n.example.com/webhook/…/chat')
 					.setValue(this.plugin.settings.webhookUrl)
-					.onChange(async (value) => {
+					.onChange((value) => {
 						this.plugin.settings.webhookUrl = value.trim();
-						await this.plugin.saveImmediately();
+						this.scheduleSettingsSave();
 					}),
 			);
 
@@ -34,30 +43,31 @@ export class N8nAgentChatSettingTab extends PluginSettingTab {
 			.setName('Basic Auth username')
 			.setDesc('Must match the Basic Auth credential configured on the Chat Trigger.')
 			.addText((text) =>
-				text.setValue(this.plugin.settings.username).onChange(async (value) => {
+				text.setValue(this.plugin.settings.username).onChange((value) => {
 					this.plugin.settings.username = value;
-					await this.plugin.saveImmediately();
+					this.scheduleSettingsSave();
 				}),
 			);
 
 		new Setting(containerEl)
 			.setName('Basic Auth password')
-			.setDesc('Stored in this plugin’s data.json file and potentially included in Obsidian configuration sync.')
-			.addText((text) => {
-				text.inputEl.type = 'password';
-				text.setValue(this.plugin.settings.password).onChange(async (value) => {
-					this.plugin.settings.password = value;
-					await this.plugin.saveImmediately();
-				});
-			});
+			.setDesc('Select or create a vault-local secret containing the Chat Trigger password.')
+			.addComponent((secretContainerEl) =>
+				new SecretComponent(this.app, secretContainerEl)
+					.setValue(this.plugin.settings.passwordSecretId)
+					.onChange((value) => {
+						this.plugin.settings.passwordSecretId = value;
+						this.scheduleSettingsSave();
+					}),
+			);
 
 		new Setting(containerEl)
 			.setName('Streaming responses')
 			.setDesc('Enable when the Chat Trigger response mode is set to Streaming.')
 			.addToggle((toggle) =>
-				toggle.setValue(this.plugin.settings.enableStreaming).onChange(async (value) => {
+				toggle.setValue(this.plugin.settings.enableStreaming).onChange((value) => {
 					this.plugin.settings.enableStreaming = value;
-					await this.plugin.saveImmediately();
+					this.scheduleSettingsSave();
 				}),
 			);
 
@@ -66,7 +76,7 @@ export class N8nAgentChatSettingTab extends PluginSettingTab {
 			.setDesc('Checks the local settings without sending a workflow execution.')
 			.addButton((button) =>
 				button.setButtonText('Validate').onClick(() => {
-					const error = validateSettings(this.plugin.settings);
+					const error = validateSettings(this.plugin.getConnectionSettings());
 					new Notice(error ?? 'n8n Agent Chat settings are valid.');
 				}),
 			);
@@ -74,7 +84,45 @@ export class N8nAgentChatSettingTab extends PluginSettingTab {
 		const warning = containerEl.createDiv({ cls: 'n8n-agent-chat-settings-warning' });
 		warning.createEl('strong', { text: 'Security note: ' });
 		warning.appendText(
-			`Obsidian does not provide a cross-platform keychain API for community plugins. Use HTTPS, restrict the Chat Trigger, and protect access to the vault’s ${this.plugin.app.vault.configDir} folder.`,
+			'Passwords are stored in Obsidian Secret Storage and are local to this vault on this device. Configure the secret separately on every device that uses the plugin.',
 		);
+	}
+
+	hide(): void {
+		if (this.saveTimer !== null) {
+			this.containerEl.win.clearTimeout(this.saveTimer);
+			this.saveTimer = null;
+			void this.commitSettings(false);
+		}
+		this.saveStatusEl = null;
+		super.hide();
+	}
+
+	private scheduleSettingsSave(): void {
+		if (this.saveTimer !== null) this.containerEl.win.clearTimeout(this.saveTimer);
+		this.setSaveStatus('Saving…', 'is-saving');
+		this.saveTimer = this.containerEl.win.setTimeout(() => {
+			this.saveTimer = null;
+			void this.commitSettings(true);
+		}, 500);
+	}
+
+	private async commitSettings(showNotice: boolean): Promise<void> {
+		try {
+			await this.plugin.saveImmediately();
+			this.setSaveStatus('Settings saved', 'is-saved');
+			if (showNotice) new Notice('n8n Agent Chat settings saved.');
+		} catch (error) {
+			console.error('Failed to save n8n Agent Chat settings', error);
+			this.setSaveStatus('Could not save settings', 'is-error');
+			new Notice('Could not save n8n Agent Chat settings.');
+		}
+	}
+
+	private setSaveStatus(text: string, stateClass: string): void {
+		if (!this.saveStatusEl) return;
+		this.saveStatusEl.setText(text);
+		this.saveStatusEl.removeClass('is-saving', 'is-saved', 'is-error');
+		this.saveStatusEl.addClass(stateClass);
 	}
 }

@@ -1,7 +1,7 @@
 import type { ChatTransport } from './n8n-client';
 import { validateSettings } from './settings';
 import type {
-	N8nAgentChatSettings,
+	N8nConnectionSettings,
 	ObsidianMessageMetadata,
 	StreamFrame,
 } from './types';
@@ -28,7 +28,7 @@ export class ChatController {
 	constructor(
 		readonly store: ConversationStore,
 		private readonly transport: ChatTransport,
-		private readonly getSettings: () => N8nAgentChatSettings,
+		private readonly getSettings: () => N8nConnectionSettings,
 		private readonly getMetadata: () => ObsidianMessageMetadata,
 		private readonly requestPersist: () => void,
 	) {

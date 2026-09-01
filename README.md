@@ -6,7 +6,7 @@ Vault changes happen on the server: [Obsidian Headless](https://github.com/obsid
 
 ## Requirements
 
-- Obsidian 1.5.0 or newer on desktop, iOS, or Android.
+- Obsidian 1.11.4 or newer on desktop, iOS, or Android.
 - A self-hosted n8n 2.x instance reachable from every device that runs the plugin.
 - An active n8n workflow beginning with an **Embedded Chat** Chat Trigger.
 - Basic Auth enabled on the Chat Trigger.
@@ -86,7 +86,7 @@ The bridge and Docker deployment are deliberately not included in this repositor
 
 ## Security
 
-Basic Auth credentials and conversation history are stored in `.obsidian/plugins/n8n-agent-chat/data.json`. Obsidian does not provide a cross-platform keychain API for community plugins, and plugin data may be included when syncing Obsidian configuration. Protect the vault directory, use HTTPS, and rotate credentials if the file is exposed.
+The Basic Auth password is stored in Obsidian Secret Storage. Only the selected secret ID and conversation history are stored in `.obsidian/plugins/n8n-agent-chat/data.json`. Secret values are vault-local and device-local, so configure the password secret separately on every desktop or mobile device that uses the plugin. Existing plaintext passwords from earlier plugin versions are moved into Secret Storage and removed from plugin data on the next load.
 
 ## Commands
 
